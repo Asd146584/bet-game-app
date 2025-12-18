@@ -1,0 +1,79 @@
+# =========================
+# Misc
+# =========================
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+Thumbs.db
+
+.atom/
+.history/
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# =========================
+# IDE
+# =========================
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# =========================
+# Flutter / Dart
+# =========================
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+build/
+coverage/
+
+# =========================
+# Flutter iOS / macOS
+# =========================
+ios/Pods/
+ios/Flutter/.last_build_id
+ios/Flutter/ephemeral/
+macos/Pods/
+
+# =========================
+# Android
+# =========================
+android/.gradle/
+android/local.properties
+android/key.properties
+**/*.keystore
+
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# =========================
+# Firebase (IMPORTANT)
+# =========================
+.firebase/
+.firebaserc
+
+# ⚠️ если НЕ хочешь хранить ключи в репозитории
+firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+
+# =========================
+# Web
+# =========================
+web/.firebase/
+
+# =========================
+# Obfuscation / Symbols
+# =========================
+app.*.symbols
+app.*.map.json

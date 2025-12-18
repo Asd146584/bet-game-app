@@ -1,0 +1,25 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "bettingprjct",
+          "appId": "1:931294324816:android:4522b758844bd130ce4955",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "bettingprjct",
+          "configurations": {
+            "android": "1:931294324816:android:4522b758844bd130ce4955"
+          }
+        }
+      }
+    }
+  },
+
+  "functions": {
+    "source": "functions"
+  }
+}
