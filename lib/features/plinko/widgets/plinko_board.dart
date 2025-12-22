@@ -23,17 +23,18 @@ class _PlinkoBoardPainter extends CustomPainter {
 
   _PlinkoBoardPainter(this.config);
 
+  /// ⬅️➡️ аккуратный отступ бортиков от краёв
+  static const double sidePadding = 14.0;
+
   @override
   void paint(Canvas canvas, Size size) {
     _drawBackground(canvas, size);
     _drawWalls(canvas, size);
     _drawPegs(canvas, size);
-    _drawSlots(canvas, size);
+    _drawMultipliers(canvas, size);
   }
 
-  // ---------------------------------------------------------------------------
-  // 🌑 BACKGROUND
-  // ---------------------------------------------------------------------------
+  // ───────────────── BACKGROUND ─────────────────
   void _drawBackground(Canvas canvas, Size size) {
     final paint = Paint()
       ..shader = const LinearGradient(
@@ -48,100 +49,93 @@ class _PlinkoBoardPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, paint);
   }
 
-  // ---------------------------------------------------------------------------
-  // 🔘 PEG-и — РИСУЮТСЯ 1:1 С ФИЗИКОЙ
-  // ---------------------------------------------------------------------------
-  void _drawPegs(Canvas canvas, Size size) {
-    final fill = Paint()..color = const Color(0xFFE5E7EB);
-    final border = Paint()
-      ..color = const Color(0xFF0E1015)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-
-    for (final peg in config.pegPoints) {
-      final p = _worldToCanvas(peg, size);
-      canvas.drawCircle(p, 4, fill);
-      canvas.drawCircle(p, 4, border);
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // 🕳 SLOTS (ТОЛЬКО ВНИЗУ, НЕ ВЛИЯЮТ НА МИР)
-  // ---------------------------------------------------------------------------
-  void _drawSlots(Canvas canvas, Size size) {
-    const slotHeight = 36.0;
-    final slotWidth = size.width / config.multipliers.length;
-    final top = size.height - slotHeight;
-
-    final slotPaint = Paint()..color = const Color(0xFF151821);
-    final borderPaint = Paint()
-      ..color = const Color(0xFF2A2F3A)
-      ..style = PaintingStyle.stroke;
-
-    for (int i = 0; i < config.multipliers.length; i++) {
-      final rect = Rect.fromLTWH(
-        i * slotWidth,
-        top,
-        slotWidth,
-        slotHeight,
-      );
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-        slotPaint,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-        borderPaint,
-      );
-
-      final m = config.multipliers[i];
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${m}x',
-          style: TextStyle(
-            color: _multiplierColor(m),
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: slotWidth);
-
-      tp.paint(
-        canvas,
-        Offset(
-          rect.center.dx - tp.width / 2,
-          rect.center.dy - tp.height / 2,
-        ),
-      );
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // 🧱 WALLS
-  // ---------------------------------------------------------------------------
+  // ───────────────── WALLS ─────────────────
   void _drawWalls(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = const Color(0xFF2A2F3A)
       ..strokeWidth = 2;
 
-    canvas.drawLine(Offset.zero, Offset(0, size.height), paint);
+    final leftX = sidePadding;
+    final rightX = size.width - sidePadding;
+
     canvas.drawLine(
-      Offset(size.width, 0),
-      Offset(size.width, size.height),
+      Offset(leftX, 0),
+      Offset(leftX, size.height),
+      paint,
+    );
+
+    canvas.drawLine(
+      Offset(rightX, 0),
+      Offset(rightX, size.height),
       paint,
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 🔄 МИР (-1..1) → CANVAS (БЕЗ ИСКАЖЕНИЙ)
-  // ---------------------------------------------------------------------------
-  Offset _worldToCanvas(Offset p, Size size) {
-    return Offset(
-      (p.dx + 1) * 0.5 * size.width,
-      (p.dy + 1) * 0.5 * size.height,
+  // ───────────────── PEGS (ФИЗИКА НЕ ТРОГАЕТСЯ) ─────────────────
+  void _drawPegs(Canvas canvas, Size size) {
+    final fill = Paint()..color = Colors.white;
+
+    for (final peg in config.pegPoints) {
+      final p = _worldToCanvas(peg, size);
+      canvas.drawCircle(p, 3.2, fill);
+    }
+  }
+
+  // ───────────────── MULTIPLIERS ─────────────────
+  void _drawMultipliers(Canvas canvas, Size size) {
+    final multipliers = config.multipliers;
+    final slotCount = multipliers.length;
+
+    final usableWidth = size.width - sidePadding * 2;
+    final slotWidth = usableWidth / slotCount;
+    final y = size.height - 18;
+
+    final textPainter = TextPainter(
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
     );
+
+    for (int i = 0; i < slotCount; i++) {
+      final value = multipliers[i];
+      final label = _formatMultiplier(value);
+
+      textPainter.text = TextSpan(
+        text: label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: _multiplierColor(value),
+        ),
+      );
+
+      textPainter.layout();
+
+      final x = sidePadding +
+          slotWidth * i +
+          slotWidth / 2 -
+          textPainter.width / 2;
+
+      textPainter.paint(canvas, Offset(x, y));
+    }
+  }
+
+  // ───────────────── FORMAT MULTIPLIER ─────────────────
+  String _formatMultiplier(double value) {
+    // 1000+ → K
+    if (value >= 1000) {
+      final k = value / 1000;
+      return k % 1 == 0
+          ? '${k.toInt()}K'
+          : '${k.toStringAsFixed(1)}K';
+    }
+
+    // целые → без .0
+    if (value % 1 == 0) {
+      return value.toInt().toString();
+    }
+
+    // дробные → как есть (0.3)
+    return value.toString();
   }
 
   Color _multiplierColor(double value) {
@@ -151,6 +145,14 @@ class _PlinkoBoardPainter extends CustomPainter {
     return Colors.grey.shade400;
   }
 
+  // ───────────────── WORLD → CANVAS (НЕ МЕНЯЕМ) ─────────────────
+  Offset _worldToCanvas(Offset p, Size size) {
+    return Offset(
+      (p.dx + 1) * 0.5 * size.width,
+      (p.dy + 1) * 0.5 * size.height,
+    );
+  }
+
   @override
-  bool shouldRepaint(_) => false;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

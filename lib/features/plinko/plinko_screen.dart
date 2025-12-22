@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/user_provider.dart';
+import '../../services/firestore_service.dart';
+
 import '../../core/plinko/plinko_risk.dart';
 
 import 'plinko_models.dart';
@@ -18,6 +20,9 @@ import 'widgets/plinko_ball.dart';
 import 'widgets/risk_selector.dart';
 import 'widgets/bet_selector.dart';
 
+import '../profile/profile_screen.dart';
+import '../history/game_history_screen.dart';
+
 class PlinkoScreen extends StatefulWidget {
   const PlinkoScreen({super.key});
 
@@ -30,6 +35,7 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
   late PlinkoController controller;
   late PlinkoBoardConfig boardConfig;
 
+  final firestore = FirestoreService();
   PlinkoRisk risk = PlinkoRisk.low;
 
   @override
@@ -45,9 +51,8 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
     controller = PlinkoController(
       world: world,
       onWin: (win) async {
-        final userProvider = context.read<UserProvider>();
         if (win > 0) {
-          await userProvider.addCoins(win);
+          await context.read<UserProvider>().addCoins(win);
         }
       },
     );
@@ -64,8 +69,7 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final userProvider = context.watch<UserProvider>();
-    final user = userProvider.user;
+    final user = context.watch<UserProvider>().user;
 
     Uint8List? avatarBytes;
     if (user != null && user.avatarBase64.isNotEmpty) {
@@ -82,14 +86,13 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
             Expanded(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: AnimatedBuilder(
-                    animation: world,
-                    builder: (_, __) {
-                      return Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: AnimatedBuilder(
+                      animation: world,
+                      builder: (_, __) {
+                        return Column(
                           children: [
                             _card(
                               child: BetSelector(
@@ -97,34 +100,49 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
                                 onChanged: controller.setBet,
                               ),
                             ),
-
                             const SizedBox(height: 16),
-
                             _card(
                               child: RiskSelector(
                                 value: risk,
                                 onChanged: _onRiskChanged,
                               ),
                             ),
+                            const SizedBox(height: 20),
 
-                            const SizedBox(height: 24),
+                            /// 🎯 PLINKO BOARD (ШИРОКАЯ)
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final boardWidth = constraints.maxWidth;
+                                  final boardHeight = (boardWidth * 1.25)
+                                      .clamp(260.0, constraints.maxHeight);
 
-                            /// 🎯 BOARD + BALLS
-                            Center(
-                              child: SizedBox(
-                                height: 320,
-                                child: Stack(
-                                  children: [
-                                    PlinkoBoard(config: boardConfig),
-                                    for (final PlinkoPhysics ball
-                                    in world.activeBalls)
-                                      PlinkoBall(physics: ball),
-                                  ],
-                                ),
+                                  return Center(
+                                    child: SizedBox(
+                                      width: boardWidth,
+                                      height: boardHeight,
+                                      child: Stack(
+                                        clipBehavior: Clip.hardEdge,
+                                        children: [
+                                          PlinkoBoard(
+                                            config: boardConfig,
+                                          ),
+                                          for (final PlinkoPhysics ball
+                                          in world.activeBalls)
+                                            PlinkoBall(
+                                              physics: ball,
+                                              boardWidth: boardWidth,
+                                              boardHeight: boardHeight,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
 
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 20),
 
                             SizedBox(
                               width: double.infinity,
@@ -134,11 +152,9 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
                                     user.coins < controller.bet
                                     ? null
                                     : () async {
-                                  /// ➖ списываем ставку
-                                  await userProvider
+                                  await context
+                                      .read<UserProvider>()
                                       .subtractCoins(controller.bet);
-
-                                  /// ▶️ запускаем шар
                                   controller.playBall();
                                 },
                                 style: ElevatedButton.styleFrom(
@@ -162,9 +178,9 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
                               ),
                             ),
                           ],
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -175,20 +191,21 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
     );
   }
 
+  // ───────────── TOP BAR ─────────────
+
   Widget _topBar(user, Uint8List? avatarBytes) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new,
-              size: 18,
-              color: Colors.white70,
-            ),
-            onPressed: () => Navigator.pop(context),
+          _iconBox(
+            icon: Icons.arrow_back_ios_new,
+            onTap: () => Navigator.pop(context),
           ),
           const SizedBox(width: 12),
+          const Icon(Icons.scatter_plot,
+              color: Color(0xFF1FFF75)),
+          const SizedBox(width: 8),
           const Text(
             'Plinko',
             style: TextStyle(
@@ -198,6 +215,50 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
             ),
           ),
           const Spacer(),
+          _balanceBox(user),
+          IconButton(
+            icon:
+            const Icon(Icons.history, color: Colors.white70),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const GameHistoryScreen(),
+              ),
+            ),
+          ),
+          _profileAvatar(avatarBytes),
+        ],
+      ),
+    );
+  }
+
+  Widget _iconBox({required IconData icon, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF151821),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, size: 18, color: Colors.white70),
+      ),
+    );
+  }
+
+  Widget _balanceBox(user) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF151821),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.monetization_on,
+              color: Color(0xFF1FFF75), size: 18),
+          const SizedBox(width: 6),
           Text(
             '${user?.coins ?? 0}',
             style: const TextStyle(
@@ -205,10 +266,32 @@ class _PlinkoScreenState extends State<PlinkoScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(width: 12),
-          if (avatarBytes != null)
-            CircleAvatar(backgroundImage: MemoryImage(avatarBytes)),
         ],
+      ),
+    );
+  }
+
+  Widget _profileAvatar(Uint8List? avatarBytes) {
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ProfileScreen()),
+      ),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: const Color(0xFF151821),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: avatarBytes != null
+            ? ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child:
+          Image.memory(avatarBytes, fit: BoxFit.cover),
+        )
+            : const Icon(Icons.person,
+            color: Colors.white70),
       ),
     );
   }

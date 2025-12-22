@@ -3,46 +3,34 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 
 import 'services/firestore_service.dart';
+import 'providers/user_provider.dart';
 import 'features/home/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'features/profile/profile_setup_screen.dart';
-import 'providers/user_provider.dart';
 
-class AuthGate extends StatefulWidget {
+class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
-
-  @override
-  State<AuthGate> createState() => _AuthGateState();
-}
-
-class _AuthGateState extends State<AuthGate> {
-  bool _initialized = false;
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (_, snapshot) {
+        /// ⏳ Firebase думает
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const _LoadingScreen();
         }
 
         final user = snapshot.data;
 
+        /// ❌ НЕ АВТОРИЗОВАН
         if (user == null) {
-          _initialized = false;
           context.read<UserProvider>().stop();
           return const LoginScreen();
         }
 
-        if (!_initialized) {
-          _initialized = true;
-          return _InitUser(user: user);
-        }
-
-        return const HomeScreen();
+        /// ✅ АВТОРИЗОВАН → ИНИЦИАЛИЗАЦИЯ
+        return _InitUser(user: user);
       },
     );
   }
@@ -60,12 +48,10 @@ class _InitUser extends StatelessWidget {
       future: FirestoreService().createUserIfNotExists(user),
       builder: (_, snapshot) {
         if (!snapshot.hasData) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const _LoadingScreen();
         }
 
-        /// 🚀 запускаем UserProvider
+        /// 🚀 запускаем UserProvider ОДИН РАЗ
         context.read<UserProvider>().start();
 
         final isNewUser = snapshot.data!;
@@ -76,6 +62,20 @@ class _InitUser extends StatelessWidget {
 
         return const HomeScreen();
       },
+    );
+  }
+}
+
+class _LoadingScreen extends StatelessWidget {
+  const _LoadingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Color(0xFF0E1015),
+      body: Center(
+        child: CircularProgressIndicator(),
+      ),
     );
   }
 }

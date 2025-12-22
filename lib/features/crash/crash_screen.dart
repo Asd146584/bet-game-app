@@ -63,41 +63,150 @@ class _CrashScreenState extends State<CrashScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            /// 🔝 TOP BAR
+            /// 🔝 TOP BAR (FIXED – NO OVERFLOW)
             Padding(
               padding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: Row(
                 children: [
-                  _iconBox(
-                    icon: Icons.arrow_back_ios_new,
+                  /// ⬅️ BACK
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
                     onTap: () => Navigator.pop(context),
-                  ),
-                  const SizedBox(width: 12),
-                  const Icon(Icons.trending_up,
-                      color: Color(0xFF1FFF75)),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Crash',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const Spacer(),
-                  _balanceBox(user),
-                  IconButton(
-                    icon: const Icon(Icons.history,
-                        color: Colors.white70),
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const GameHistoryScreen(),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF151821),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_ios_new,
+                        size: 18,
+                        color: Colors.white70,
                       ),
                     ),
                   ),
-                  _profileAvatar(avatarBytes),
+
+                  const SizedBox(width: 10),
+
+                  /// 📈 TITLE (SHRINKABLE)
+                  Expanded(
+                    child: Row(
+                      children: const [
+                        Icon(Icons.trending_up,
+                            color: Color(0xFF1FFF75)),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Crash',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  /// 👉 RIGHT SIDE (SAFE)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      /// 💰 BALANCE
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF151821),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.monetization_on,
+                              color: Color(0xFF1FFF75),
+                              size: 18,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${user?.coins ?? 0}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            InkWell(
+                              onTap: () async {
+                                final amount = await showDialog<int>(
+                                  context: context,
+                                  builder: (_) => const AddCoinsDialog(),
+                                );
+                                if (amount != null && amount > 0) {
+                                  await firestore.addCoins(amount);
+                                }
+                              },
+                              child: const Icon(
+                                Icons.add_circle,
+                                color: Color(0xFF1FFF75),
+                                size: 20,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(width: 6),
+
+                      /// 📜 HISTORY
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: const Icon(Icons.history,
+                            color: Colors.white70, size: 22),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const GameHistoryScreen(),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(width: 6),
+
+                      /// 👤 PROFILE (CLIPPED)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ProfileScreen(),
+                            ),
+                          ),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            color: const Color(0xFF151821),
+                            child: avatarBytes != null
+                                ? Image.memory(
+                              avatarBytes,
+                              fit: BoxFit.cover,
+                            )
+                                : const Icon(
+                              Icons.person,
+                              color: Colors.white70,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -255,14 +364,15 @@ class _CrashScreenState extends State<CrashScreen> {
           backgroundColor: color,
           foregroundColor: Colors.black,
           padding: const EdgeInsets.symmetric(vertical: 14),
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
         onPressed: onTap,
         child: Text(
           text,
-          style:
-          const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+              fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -287,70 +397,9 @@ class _CrashScreenState extends State<CrashScreen> {
         onPressed: onTap,
         child: Text(
           text,
-          style:
-          const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+              fontSize: 16, fontWeight: FontWeight.bold),
         ),
-      ),
-    );
-  }
-
-  Widget _iconBox(
-      {required IconData icon, required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF151821),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, size: 18, color: Colors.white70),
-      ),
-    );
-  }
-
-  Widget _balanceBox(user) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF151821),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.monetization_on,
-              color: Color(0xFF1FFF75), size: 18),
-          const SizedBox(width: 6),
-          Text(
-            '${user?.coins ?? 0}',
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _profileAvatar(Uint8List? avatarBytes) {
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const ProfileScreen()),
-      ),
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: const Color(0xFF151821),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: avatarBytes != null
-            ? ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.memory(avatarBytes, fit: BoxFit.cover),
-        )
-            : const Icon(Icons.person, color: Colors.white70),
       ),
     );
   }
@@ -377,7 +426,8 @@ class _CrashGraphPainter extends CustomPainter {
 
     for (int i = 0; i < points.length; i++) {
       final x = size.width * i / (points.length - 1);
-      final y = size.height - (points[i] / maxY) * size.height;
+      final y =
+          size.height - (points[i] / maxY) * size.height;
       if (i == 0) {
         path.moveTo(x, y);
       } else {

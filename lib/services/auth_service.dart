@@ -8,6 +8,9 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirestoreService _firestore = FirestoreService();
 
+  /// ⚠️ ВАЖНО: один экземпляр
+  final GoogleSignIn _googleSignIn = GoogleSignIn();
+
   bool _isSigningIn = false;
 
   /// 🔐 EMAIL LOGIN
@@ -21,9 +24,7 @@ class AuthService {
         password: password,
       );
 
-      // ⬅️ на всякий случай (если аккаунт старый)
       await _firestore.createUserIfNotExists(cred.user!);
-
       return cred.user;
     } on FirebaseAuthException catch (e) {
       throw Exception(e.message ?? 'Login failed');
@@ -41,23 +42,10 @@ class AuthService {
         password: password,
       );
 
-      // 🔥 КЛЮЧЕВОЕ МЕСТО
       await _firestore.createUserIfNotExists(cred.user!);
-
       return cred.user;
     } on FirebaseAuthException catch (e) {
       throw Exception(e.message ?? 'Registration failed');
-    }
-  }
-  /// 🚪 SIGN OUT
-  Future<void> signOut() async {
-    try {
-      if (!kIsWeb) {
-        await GoogleSignIn().signOut();
-      }
-      await _auth.signOut();
-    } catch (e) {
-      debugPrint('❌ Sign out error: $e');
     }
   }
 
@@ -70,10 +58,10 @@ class AuthService {
       UserCredential result;
 
       if (kIsWeb) {
-        final googleProvider = GoogleAuthProvider();
-        result = await _auth.signInWithPopup(googleProvider);
+        final provider = GoogleAuthProvider();
+        result = await _auth.signInWithPopup(provider);
       } else {
-        final googleUser = await GoogleSignIn().signIn();
+        final googleUser = await _googleSignIn.signIn();
         if (googleUser == null) return null;
 
         final googleAuth = await googleUser.authentication;
@@ -86,9 +74,7 @@ class AuthService {
         result = await _auth.signInWithCredential(credential);
       }
 
-      // 🔥 ТОЖЕ ОБЯЗАТЕЛЬНО
       await _firestore.createUserIfNotExists(result.user!);
-
       return result.user;
     } catch (e) {
       debugPrint('❌ Google Sign-In error: $e');
@@ -97,4 +83,34 @@ class AuthService {
       _isSigningIn = false;
     }
   }
+
+  /// 🚪 SIGN OUT (FIXED)
+  Future<void> signOut() async {
+    try {
+      _isSigningIn = false;
+
+      // 🔹 Google sign out (безопасно)
+      if (!kIsWeb) {
+        try {
+          await _googleSignIn.signOut();
+        } catch (e) {
+          debugPrint('⚠️ Google signOut failed: $e');
+        }
+
+        // ❌ disconnect НЕ ОБЯЗАТЕЛЕН
+        // ❌ и может падать — поэтому убираем
+      }
+
+      // 🔹 Firebase sign out — ГЛАВНОЕ
+      await _auth.signOut();
+
+      debugPrint('✅ Successfully signed out');
+    } catch (e) {
+      debugPrint('❌ Sign out error (ignored): $e');
+    }
+  }
+
+
+  /// 🔄 AUTH STATE STREAM (ВАЖНО ДЛЯ НАВИГАЦИИ)
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
 }

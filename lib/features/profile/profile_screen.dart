@@ -22,6 +22,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _editing = false;
   bool _saving = false;
+  bool _loggingOut = false;
 
   Uint8List? _avatarBytes;
 
@@ -52,6 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (user == null) {
       return const Scaffold(
+        backgroundColor: Color(0xFF0E1015),
         body: Center(child: CircularProgressIndicator()),
       );
     }
@@ -70,10 +72,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF0E1015),
         elevation: 0,
-        title: const Text(
-          'Profile',
-          style: TextStyle(color: Colors.white),
-        ),
+        title: const Text('Profile',
+            style: TextStyle(color: Colors.white)),
         actions: [
           IconButton(
             icon: Icon(
@@ -107,16 +107,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         backgroundColor: const Color(0xFF151821),
                         backgroundImage: _avatarBytes != null
                             ? MemoryImage(_avatarBytes!)
-                            : (avatarFromDb != null
+                            : avatarFromDb != null
                             ? MemoryImage(avatarFromDb)
-                            : null),
+                            : null,
                         child: (_avatarBytes == null &&
                             avatarFromDb == null)
-                            ? const Icon(
-                          Icons.person,
-                          size: 52,
-                          color: Colors.white70,
-                        )
+                            ? const Icon(Icons.person,
+                            size: 52, color: Colors.white70)
                             : null,
                       ),
                       if (_editing)
@@ -129,11 +126,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               color: Color(0xFF1FFF75),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.camera_alt,
-                              size: 18,
-                              color: Colors.black,
-                            ),
+                            child: const Icon(Icons.camera_alt,
+                                size: 18, color: Colors.black),
                           ),
                         ),
                     ],
@@ -173,16 +167,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 8),
 
                 /// 📧 EMAIL
-                Text(
-                  user.email,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                  ),
-                ),
+                Text(user.email,
+                    style:
+                    const TextStyle(color: Colors.white54)),
 
                 const SizedBox(height: 32),
 
-                /// 🚪 SIGN OUT (❗️ТОЛЬКО В VIEW MODE)
+                /// 🚪 SIGN OUT
                 if (!_editing)
                   SizedBox(
                     width: double.infinity,
@@ -191,23 +182,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         foregroundColor: Colors.redAccent,
                         side: const BorderSide(
                             color: Colors.redAccent),
-                        padding:
-                        const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
+                      onPressed: _loggingOut
+                          ? null
+                          : () async {
+                        final confirmed =
+                        await showDialog<bool>(
                           context: context,
                           builder: (_) => AlertDialog(
                             backgroundColor:
                             const Color(0xFF151821),
-                            title: const Text(
-                              'Sign out?',
-                              style:
-                              TextStyle(color: Colors.white),
-                            ),
+                            title: const Text('Sign out?',
+                                style: TextStyle(
+                                    color: Colors.white)),
                             content: const Text(
                               'You will need to login again.',
                               style: TextStyle(
@@ -216,21 +208,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             actions: [
                               TextButton(
                                 onPressed: () =>
-                                    Navigator.pop(context, false),
-                                child: const Text(
-                                  'Cancel',
-                                  style: TextStyle(
-                                      color: Colors.white54),
-                                ),
+                                    Navigator.pop(
+                                        context, false),
+                                child: const Text('Cancel',
+                                    style: TextStyle(
+                                        color:
+                                        Colors.white54)),
                               ),
                               TextButton(
                                 onPressed: () =>
-                                    Navigator.pop(context, true),
-                                child: const Text(
-                                  'Sign out',
-                                  style: TextStyle(
-                                      color: Colors.redAccent),
-                                ),
+                                    Navigator.pop(
+                                        context, true),
+                                child: const Text('Sign out',
+                                    style: TextStyle(
+                                        color:
+                                        Colors.redAccent)),
                               ),
                             ],
                           ),
@@ -238,17 +230,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                         if (confirmed != true) return;
 
+                        setState(() => _loggingOut = true);
+
                         await AuthService().signOut();
-
-                        if (!mounted) return;
-
-                        Navigator.of(context)
-                            .pushNamedAndRemoveUntil(
-                          '/login',
-                              (route) => false,
-                        );
+                        // ⛔ НИКАКОЙ НАВИГАЦИИ ЗДЕСЬ
                       },
-                      child: const Text(
+                      child: _loggingOut
+                          ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.redAccent,
+                        ),
+                      )
+                          : const Text(
                         'Sign out',
                         style: TextStyle(
                           fontSize: 16,
@@ -258,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
 
-                /// 💾 SAVE (ТОЛЬКО В EDIT MODE)
+                /// 💾 SAVE
                 if (_editing)
                   SizedBox(
                     width: double.infinity,
@@ -267,8 +263,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         backgroundColor:
                         const Color(0xFF1FFF75),
                         foregroundColor: Colors.black,
-                        padding:
-                        const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -303,10 +299,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       },
                       child: _saving
                           ? const SizedBox(
-                        height: 22,
                         width: 22,
-                        child:
-                        CircularProgressIndicator(
+                        height: 22,
+                        child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.black,
                         ),
